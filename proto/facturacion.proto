@@ -1,0 +1,69 @@
+syntax = "proto3";
+
+package facturacion;
+
+// Operaciones internas para emitir una boleta y consultar su resultado.
+service FacturacionService {
+  // Registra o recupera la emision identificada por operation_id.
+  rpc EmitirBoleta(EmitirRequest) returns (EmitirResponse);
+  // Consulta el resultado persistido para la misma operation_id.
+  rpc ConsultarBoleta(ConsultarRequest) returns (EmitirResponse);
+}
+
+// Estado final o provisional de una operacion de facturacion.
+enum Estado {
+  // Valor por defecto de proto3; debe tratarse como estado no establecido.
+  ESTADO_NO_DEFINIDO = 0;
+  // SUNAT simulada confirmo la emision del comprobante.
+  ACEPTADA = 1;
+  // SUNAT simulada rechazo la emision.
+  RECHAZADA = 2;
+  // La operacion sigue en curso o no tiene confirmacion definitiva.
+  PENDIENTE = 3;
+}
+
+// Una linea de la boleta; los importes monetarios estan en centimos enteros.
+message Item {
+  // Codigo del producto o servicio vendido.
+  string codigo = 1;
+  // Descripcion legible del producto o servicio.
+  string descripcion = 2;
+  // Unidades vendidas, expresadas como entero.
+  int32 cantidad = 3;
+  // Precio por unidad en centimos, sin decimales.
+  int64 precio_unitario_centimos = 4;
+}
+
+// Datos necesarios para solicitar una emision idempotente.
+message EmitirRequest {
+  // Clave de idempotencia compartida con el POS; identifica la operacion.
+  string operation_id = 1;
+  // RUC de once digitos del emisor del comprobante.
+  string ruc_emisor = 2;
+  // Numero de documento del cliente, conservado como texto.
+  string cliente_num_doc = 3;
+  // Lineas de productos o servicios incluidos en la boleta.
+  repeated Item items = 4;
+  // Total de la boleta en centimos enteros.
+  int64 total_centimos = 5;
+}
+
+// Clave de la operacion cuyo estado se desea consultar.
+message ConsultarRequest {
+  // La misma clave de idempotencia usada en EmitirBoleta.
+  string operation_id = 1;
+}
+
+// Resultado devuelto tanto al emitir como al consultar.
+message EmitirResponse {
+  // Estado actual de la operacion de facturacion.
+  Estado estado = 1;
+  // Serie asignada al comprobante; vacia mientras no exista confirmacion.
+  string serie = 2;
+  // Correlativo numerico asignado; cero mientras no exista confirmacion.
+  int64 correlativo = 3;
+  // Mensaje explicativo del resultado o del estado pendiente.
+  string mensaje = 4;
+  // Representacion opaca del CDR; vacia si aun no fue generado.
+  string cdr = 5;
+}

@@ -1,0 +1,83 @@
+services:
+  ventas:
+    build: ./ventas
+    ports:
+      - "8000:8000"
+    depends_on:
+      facturacion:
+        condition: service_healthy
+    networks:
+      - sistema
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  facturacion:
+    build: ./facturacion
+    environment:
+      SQLITE_PATH: /data/facturacion.db
+    volumes:
+      - facturacion_datos:/data
+    depends_on:
+      mock_sunat:
+        condition: service_healthy
+    networks:
+      - sistema
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  mock_sunat:
+    build: ./mock_sunat
+    ports:
+      - "9000:9000"
+    networks:
+      - sistema
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:9000/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  ventas_stub:
+    build: ./ventas_stub
+    ports:
+      - "8001:8001"
+    networks:
+      - sistema
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  pos_web:
+    build: ./pos_web
+    ports:
+      - "8080:80"
+    depends_on:
+      ventas:
+        condition: service_healthy
+    networks:
+      - sistema
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+networks:
+  sistema:
+    driver: bridge
+
+volumes:
+  facturacion_datos:
