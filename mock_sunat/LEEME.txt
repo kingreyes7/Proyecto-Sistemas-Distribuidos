@@ -1,0 +1,34 @@
+MOCK SUNAT CORREGIDO
+
+Archivos incluidos:
+- main.py: creación de FastAPI y ciclo de vida.
+- api.py: endpoints HTTP.
+- config.py: configuración por variables de entorno.
+- models.py: modelos Pydantic basados en el JSON plano de APISUNAT compartido.
+- service.py: simulación, respuesta, idempotencia y timeout.
+- database.py: persistencia SQLite.
+- test_mock.py: pruebas automatizadas.
+- Dockerfile, requirements.txt y .dockerignore.
+
+Pruebas locales:
+  cd mock_sunat
+  python -m pip install -r requirements.txt
+  pytest -q
+
+Ejecución local:
+  cd mock_sunat
+  uvicorn main:app --host 0.0.0.0 --port 9000
+
+Variables configurables:
+  MOCK_SUNAT_PORT=9000
+  MOCK_SUNAT_DB_PATH=./sunat.db
+  MOCK_SUNAT_EMISOR_RUC=20123456789
+  MOCK_SIMULACION_DEFAULT=normal
+  MOCK_TIMEOUT_SEGUNDOS=15
+
+IMPORTANTE:
+1. 20123456789 es un valor de ejemplo para el RUC emisor del simulador; cámbialo por el RUC de pruebas que corresponda.
+2. El JSON de entrada usa los campos planos de la documentación APISUNAT compartida.
+3. Los enlaces XML/CDR/PDF son URLs ficticias de simulación; no sirven para descargar documentos reales.
+4. El modo timeout persiste el comprobante antes de esperar. Para experimentar una pérdida real de respuesta, el timeout del cliente HTTP debe ser inferior a MOCK_TIMEOUT_SEGUNDOS.
+5. La compatibilidad final con facturacion/cliente_sunat.py queda pendiente de revisar ese archivo y el docker-compose.yml real.

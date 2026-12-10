@@ -70,8 +70,12 @@ def reclamar(op_id: str, h: str, cuerpo: dict, total: int) -> bool:
 
 
 def liberar(op_id: str):
-    """Borra la reclamacion cuando SUNAT no esta disponible (nada guardado)."""
-    _conn().execute("DELETE FROM operaciones WHERE operation_id=?", (op_id,))
+    """Marca la operacion como PENDIENTE cuando SUNAT no esta disponible,
+    ya que la operacion podria haber sido recibida."""
+    _conn().execute(
+        "UPDATE operaciones SET estado='PENDIENTE', actualizada_en=? WHERE operation_id=?",
+        (_ahora(), op_id)
+    )
 
 
 def guardar_resultado(op_id, estado, serie, correlativo, mensaje, cdr):
