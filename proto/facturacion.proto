@@ -56,14 +56,10 @@ message ConsultarRequest {
 
 // Resultado devuelto tanto al emitir como al consultar.
 message EmitirResponse {
-  // Estado actual de la operacion de facturacion.
   Estado estado = 1;
-  // Serie asignada al comprobante; vacia mientras no exista confirmacion.
   string serie = 2;
-  // Correlativo numerico asignado; cero mientras no exista confirmacion.
   int64 correlativo = 3;
-  // Mensaje explicativo del resultado o del estado pendiente.
   string mensaje = 4;
-  // Representacion opaca del CDR; vacia si aun no fue generado.
   string cdr = 5;
+  int64 total_centimos = 6;
 }

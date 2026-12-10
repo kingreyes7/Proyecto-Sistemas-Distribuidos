@@ -78,12 +78,27 @@ def liberar(op_id: str):
     )
 
 
-def guardar_resultado(op_id, estado, serie, correlativo, mensaje, cdr):
+def guardar_resultado(op_id, estado, mensaje, cdr):
     _conn().execute(
-        """UPDATE operaciones SET estado=?, serie=?, correlativo=?, mensaje=?,
-           cdr=?, actualizada_en=? WHERE operation_id=?""",
-        (estado, serie, correlativo, mensaje, cdr, _ahora(), op_id),
+        """UPDATE operaciones SET estado=?, mensaje=?, cdr=?, actualizada_en=?
+           WHERE operation_id=?""",
+        (estado, mensaje, cdr, _ahora(), op_id),
     )
+
+
+def _reservar_correlativo(c, serie: str) -> int:
+    c.execute(
+        "INSERT OR IGNORE INTO correlativos(serie, siguiente) VALUES (?, 1)",
+        (serie,),
+    )
+    fila = c.execute(
+        "SELECT siguiente FROM correlativos WHERE serie=?", (serie,)
+    ).fetchone()
+    valor = fila["siguiente"]
+    c.execute(
+        "UPDATE correlativos SET siguiente=? WHERE serie=?", (valor + 1, serie)
+    )
+    return valor
 
 
 def asignar_correlativo(serie: str) -> int:
@@ -91,19 +106,32 @@ def asignar_correlativo(serie: str) -> int:
     c = _conn()
     c.execute("BEGIN IMMEDIATE")
     try:
-        c.execute(
-            "INSERT OR IGNORE INTO correlativos(serie, siguiente) VALUES (?, 1)",
-            (serie,),
-        )
-        fila = c.execute(
-            "SELECT siguiente FROM correlativos WHERE serie=?", (serie,)
-        ).fetchone()
-        valor = fila["siguiente"]
-        c.execute(
-            "UPDATE correlativos SET siguiente=? WHERE serie=?", (valor + 1, serie)
-        )
+        valor = _reservar_correlativo(c, serie)
         c.execute("COMMIT")
         return valor
     except Exception:
         c.execute("ROLLBACK")
         raise
+
+
+def asegurar_numero(op_id: str, serie: str):
+    """Asigna serie y correlativo a la operacion una sola vez, antes de enviarla
+    a SUNAT, para que todo reintento use el mismo numero de comprobante."""
+    c = _conn()
+    c.execute("BEGIN IMMEDIATE")
+    try:
+        fila = c.execute(
+            "SELECT correlativo FROM operaciones WHERE operation_id=?", (op_id,)
+        ).fetchone()
+        if fila is not None and fila["correlativo"] is None:
+            valor = _reservar_correlativo(c, serie)
+            c.execute(
+                """UPDATE operaciones SET serie=?, correlativo=?, actualizada_en=?
+                   WHERE operation_id=?""",
+                (serie, valor, _ahora(), op_id),
+            )
+        c.execute("COMMIT")
+    except Exception:
+        c.execute("ROLLBACK")
+        raise
+    return obtener(op_id)

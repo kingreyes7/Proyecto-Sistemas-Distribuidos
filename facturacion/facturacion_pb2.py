@@ -24,23 +24,23 @@ _sym_db = _symbol_database.Default()
 
 
 
-DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x11\x66\x61\x63turacion.proto\x12\x0b\x66\x61\x63turacion\"_\n\x04Item\x12\x0e\n\x06\x63odigo\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scripcion\x18\x02 \x01(\t\x12\x10\n\x08\x63\x61ntidad\x18\x03 \x01(\x05\x12 \n\x18precio_unitario_centimos\x18\x04 \x01(\x03\"\x8c\x01\n\rEmitirRequest\x12\x14\n\x0coperation_id\x18\x01 \x01(\t\x12\x12\n\nruc_emisor\x18\x02 \x01(\t\x12\x17\n\x0f\x63liente_num_doc\x18\x03 \x01(\t\x12 \n\x05items\x18\x04 \x03(\x0b\x32\x11.facturacion.Item\x12\x16\n\x0etotal_centimos\x18\x05 \x01(\x03\"(\n\x10\x43onsultarRequest\x12\x14\n\x0coperation_id\x18\x01 \x01(\t\"w\n\x0e\x45mitirResponse\x12#\n\x06\x65stado\x18\x01 \x01(\x0e\x32\x13.facturacion.Estado\x12\r\n\x05serie\x18\x02 \x01(\t\x12\x13\n\x0b\x63orrelativo\x18\x03 \x01(\x03\x12\x0f\n\x07mensaje\x18\x04 \x01(\t\x12\x0b\n\x03\x63\x64r\x18\x05 \x01(\t*L\n\x06\x45stado\x12\x16\n\x12\x45STADO_NO_DEFINIDO\x10\x00\x12\x0c\n\x08\x41\x43\x45PTADA\x10\x01\x12\r\n\tRECHAZADA\x10\x02\x12\r\n\tPENDIENTE\x10\x03\x32\xac\x01\n\x12\x46\x61\x63turacionService\x12G\n\x0c\x45mitirBoleta\x12\x1a.facturacion.EmitirRequest\x1a\x1b.facturacion.EmitirResponse\x12M\n\x0f\x43onsultarBoleta\x12\x1d.facturacion.ConsultarRequest\x1a\x1b.facturacion.EmitirResponseb\x06proto3')
+DESCRIPTOR = _descriptor_pool.Default().AddSerializedFile(b'\n\x11\x66\x61\x63turacion.proto\x12\x0b\x66\x61\x63turacion\"_\n\x04Item\x12\x0e\n\x06\x63odigo\x18\x01 \x01(\t\x12\x13\n\x0b\x64\x65scripcion\x18\x02 \x01(\t\x12\x10\n\x08\x63\x61ntidad\x18\x03 \x01(\x05\x12 \n\x18precio_unitario_centimos\x18\x04 \x01(\x03\"\x8c\x01\n\rEmitirRequest\x12\x14\n\x0coperation_id\x18\x01 \x01(\t\x12\x12\n\nruc_emisor\x18\x02 \x01(\t\x12\x17\n\x0f\x63liente_num_doc\x18\x03 \x01(\t\x12 \n\x05items\x18\x04 \x03(\x0b\x32\x11.facturacion.Item\x12\x16\n\x0etotal_centimos\x18\x05 \x01(\x03\"(\n\x10\x43onsultarRequest\x12\x14\n\x0coperation_id\x18\x01 \x01(\t\"\x8f\x01\n\x0e\x45mitirResponse\x12#\n\x06\x65stado\x18\x01 \x01(\x0e\x32\x13.facturacion.Estado\x12\r\n\x05serie\x18\x02 \x01(\t\x12\x13\n\x0b\x63orrelativo\x18\x03 \x01(\x03\x12\x0f\n\x07mensaje\x18\x04 \x01(\t\x12\x0b\n\x03\x63\x64r\x18\x05 \x01(\t\x12\x16\n\x0etotal_centimos\x18\x06 \x01(\x03*L\n\x06\x45stado\x12\x16\n\x12\x45STADO_NO_DEFINIDO\x10\x00\x12\x0c\n\x08\x41\x43\x45PTADA\x10\x01\x12\r\n\tRECHAZADA\x10\x02\x12\r\n\tPENDIENTE\x10\x03\x32\xac\x01\n\x12\x46\x61\x63turacionService\x12G\n\x0c\x45mitirBoleta\x12\x1a.facturacion.EmitirRequest\x1a\x1b.facturacion.EmitirResponse\x12M\n\x0f\x43onsultarBoleta\x12\x1d.facturacion.ConsultarRequest\x1a\x1b.facturacion.EmitirResponseb\x06proto3')
 
 _globals = globals()
 _builder.BuildMessageAndEnumDescriptors(DESCRIPTOR, _globals)
 _builder.BuildTopDescriptorsAndMessages(DESCRIPTOR, 'facturacion_pb2', _globals)
 if not _descriptor._USE_C_DESCRIPTORS:
   DESCRIPTOR._loaded_options = None
-  _globals['_ESTADO']._serialized_start=437
-  _globals['_ESTADO']._serialized_end=513
+  _globals['_ESTADO']._serialized_start=462
+  _globals['_ESTADO']._serialized_end=538
   _globals['_ITEM']._serialized_start=34
   _globals['_ITEM']._serialized_end=129
   _globals['_EMITIRREQUEST']._serialized_start=132
   _globals['_EMITIRREQUEST']._serialized_end=272
   _globals['_CONSULTARREQUEST']._serialized_start=274
   _globals['_CONSULTARREQUEST']._serialized_end=314
-  _globals['_EMITIRRESPONSE']._serialized_start=316
-  _globals['_EMITIRRESPONSE']._serialized_end=435
-  _globals['_FACTURACIONSERVICE']._serialized_start=516
-  _globals['_FACTURACIONSERVICE']._serialized_end=688
+  _globals['_EMITIRRESPONSE']._serialized_start=317
+  _globals['_EMITIRRESPONSE']._serialized_end=460
+  _globals['_FACTURACIONSERVICE']._serialized_start=541
+  _globals['_FACTURACIONSERVICE']._serialized_end=713
 # @@protoc_insertion_point(module_scope)

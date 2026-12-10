@@ -33,13 +33,45 @@ def _cuerpo(request) -> dict:
 
 
 def _respuesta(fila) -> facturacion_pb2.EmitirResponse:
+    # La serie y el correlativo se reservan antes de enviar, pero solo se
+    # exponen cuando SUNAT acepta el comprobante.
+    aceptada = fila["estado"] == "ACEPTADA"
     return facturacion_pb2.EmitirResponse(
         estado=_ESTADOS.get(fila["estado"], facturacion_pb2.ESTADO_NO_DEFINIDO),
-        serie=fila["serie"] or "",
-        correlativo=int(fila["correlativo"] or 0),
+        serie=(fila["serie"] or "") if aceptada else "",
+        correlativo=int(fila["correlativo"] or 0) if aceptada else 0,
         mensaje=fila["mensaje"] or "",
         cdr=fila["cdr"] or "",
+        total_centimos=int(fila["total_centimos"] or 0),
     )
+
+
+def _cuerpo_sunat(fila) -> dict:
+    # La fecha sale de creada_en para que cada reintento envie exactamente
+    # el mismo comprobante y SUNAT lo trate como repetido, no como conflicto.
+    cuerpo = json.loads(fila["cuerpo"])
+    cuerpo.update(
+        serie=fila["serie"],
+        numero=int(fila["correlativo"]),
+        fecha=fila["creada_en"][:10],
+    )
+    return cuerpo
+
+
+def _enviar_a_sunat(op_id: str):
+    """Reserva serie/correlativo (una sola vez), envia a SUNAT y guarda el estado."""
+    fila = base_datos.asegurar_numero(op_id, cliente_sunat.SERIE)
+    status, datos = cliente_sunat.emitir(_cuerpo_sunat(fila))
+    estado = datos.get("estado", "PENDIENTE")
+    if status == 200 and estado in ("ACEPTADA", "RECHAZADA"):
+        base_datos.guardar_resultado(
+            op_id, estado, datos.get("mensaje", ""), datos.get("cdr") or "",
+        )
+    else:  # 202 PENDIENTE
+        base_datos.guardar_resultado(
+            op_id, "PENDIENTE", datos.get("mensaje", ""), None,
+        )
+    return base_datos.obtener(op_id)
 
 
 class FacturacionService(facturacion_pb2_grpc.FacturacionServiceServicer):
@@ -78,33 +110,15 @@ class FacturacionService(facturacion_pb2_grpc.FacturacionServiceServicer):
 
         # Esta llamada es la dueña: consultar al mock
         try:
-            status, datos = cliente_sunat.emitir(cuerpo)
+            fila = _enviar_a_sunat(op_id)
         except cliente_sunat.ErrorSunat:
-            # nada guardado; el reintento con la misma clave vuelve a intentar
+            # queda PENDIENTE con su numero reservado; el reintento con la
+            # misma clave reenvia el mismo comprobante
             base_datos.liberar(op_id)
             context.abort(
                 grpc.StatusCode.UNAVAILABLE, "SUNAT simulada no disponible"
             )
-
-        estado = datos.get("estado", "PENDIENTE")
-        if status == 200 and estado == "ACEPTADA":
-            serie = datos.get("serie") or ""
-            corr = base_datos.asignar_correlativo(serie) if serie else 0
-            base_datos.guardar_resultado(
-                op_id, "ACEPTADA", serie, corr,
-                datos.get("mensaje", ""), datos.get("cdr") or "",
-            )
-        elif status == 200 and estado == "RECHAZADA":
-            base_datos.guardar_resultado(
-                op_id, "RECHAZADA", None, None,
-                datos.get("mensaje", ""), datos.get("cdr") or "",
-            )
-        else:  # 202 PENDIENTE
-            base_datos.guardar_resultado(
-                op_id, "PENDIENTE", None, None,
-                datos.get("mensaje", ""), None,
-            )
-        return _respuesta(base_datos.obtener(op_id))
+        return _respuesta(fila)
 
     def ConsultarBoleta(self, request, context):
         fila = base_datos.obtener(request.operation_id)
@@ -115,24 +129,10 @@ class FacturacionService(facturacion_pb2_grpc.FacturacionServiceServicer):
             )
 
         if fila["estado"] == "PENDIENTE":
-            # La operacion puede haberse confirmado: re-consultar al mock
+            # La operacion puede haberse confirmado: reenviar el mismo
+            # comprobante (misma serie y numero) es idempotente en SUNAT
             try:
-                status, datos = cliente_sunat.emitir(json.loads(fila["cuerpo"]))
-                estado = datos.get("estado", "PENDIENTE")
-                if status == 200 and estado in ("ACEPTADA", "RECHAZADA"):
-                    if estado == "ACEPTADA":
-                        serie = datos.get("serie") or ""
-                        corr = base_datos.asignar_correlativo(serie) if serie else 0
-                        base_datos.guardar_resultado(
-                            fila["operation_id"], "ACEPTADA", serie, corr,
-                            datos.get("mensaje", ""), datos.get("cdr") or "",
-                        )
-                    else:
-                        base_datos.guardar_resultado(
-                            fila["operation_id"], "RECHAZADA", None, None,
-                            datos.get("mensaje", ""), datos.get("cdr") or "",
-                        )
-                    fila = base_datos.obtener(fila["operation_id"])
+                fila = _enviar_a_sunat(fila["operation_id"])
             except cliente_sunat.ErrorSunat:
                 pass  # seguimos con el estado guardado
         return _respuesta(fila)
