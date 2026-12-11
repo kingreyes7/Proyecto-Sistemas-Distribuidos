@@ -1,0 +1,502 @@
+{
+  "info": {
+    "_postman_id": "8f3c6a92-4b7d-4e1a-9c52-7a1d2e3f4b56",
+    "name": "Ventas REST",
+    "description": "Coleccion Postman para probar la API REST del servicio de Ventas (sistema distribuido de emision de boletas). Incluye health check, emision nueva (201), reintento idempotente (200), consulta por op_id (200/404), conflicto de idempotencia (409) y errores de validacion (400/422).\n\nVariables de coleccion:\n- `base_url`: por defecto `http://localhost:8000` (servicio `ventas`). Puede cambiarse a `http://localhost:8001` para probar contra `ventas_stub`.\n- `op_id`: clave `Idempotency-Key` reutilizada en los casos de emision, reintento, consulta y conflicto. Si vuelves a ejecutar toda la coleccion contra la misma base SQLite, cambia `op_id` por una clave nueva.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "op_id",
+      "value": "POS-2026-000001",
+      "type": "string"
+    },
+    {
+      "key": "ultima_serie",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ultimo_correlativo",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Health check (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Estado ok', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.estado).to.eql('ok');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/health",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "health"
+          ]
+        },
+        "description": "Verifica que el servicio de Ventas este saludable."
+      },
+      "response": []
+    },
+    {
+      "name": "2. Emitir boleta nueva (201 Created)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 201 Created', function () {",
+              "    pm.response.to.have.status(201);",
+              "});",
+              "pm.test('Respuesta cumple contrato de boleta', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.op_id).to.eql(pm.collectionVariables.get('op_id'));",
+              "    pm.expect(json.estado).to.be.oneOf(['ACEPTADA', 'RECHAZADA']);",
+              "    pm.expect(json.total_centimos).to.eql(2550);",
+              "    if (json.serie) {",
+              "        pm.collectionVariables.set('ultima_serie', json.serie);",
+              "    }",
+              "    if (json.correlativo !== null && json.correlativo !== undefined) {",
+              "        pm.collectionVariables.set('ultimo_correlativo', String(json.correlativo));",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{op_id}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ruc_emisor\": \"20123456789\",\n  \"cliente_num_doc\": \"45879632\",\n  \"items\": [\n    {\n      \"codigo\": \"CAF-001\",\n      \"descripcion\": \"Cafe americano\",\n      \"cantidad\": 2,\n      \"precio_unitario_centimos\": 650\n    },\n    {\n      \"codigo\": \"PAN-014\",\n      \"descripcion\": \"Sandwich de pollo\",\n      \"cantidad\": 1,\n      \"precio_unitario_centimos\": 1250\n    }\n  ],\n  \"total_centimos\": 2550\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas"
+          ]
+        },
+        "description": "Emite una boleta nueva usando la clave `Idempotency-Key` definida en `{{op_id}}`. Debe responder `201 Created` la primera vez."
+      },
+      "response": []
+    },
+    {
+      "name": "3. Reintento idempotente - misma clave y contenido (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK en reintento idempotente', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Devuelve la misma boleta sin duplicar correlativo', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.op_id).to.eql(pm.collectionVariables.get('op_id'));",
+              "    pm.expect(json.total_centimos).to.eql(2550);",
+              "    const serieGuardada = pm.collectionVariables.get('ultima_serie');",
+              "    const correlativoGuardado = pm.collectionVariables.get('ultimo_correlativo');",
+              "    if (serieGuardada) {",
+              "        pm.expect(json.serie).to.eql(serieGuardada);",
+              "    }",
+              "    if (correlativoGuardado) {",
+              "        pm.expect(String(json.correlativo)).to.eql(correlativoGuardado);",
+              "    }",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{op_id}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ruc_emisor\": \"20123456789\",\n  \"cliente_num_doc\": \"45879632\",\n  \"items\": [\n    {\n      \"codigo\": \"CAF-001\",\n      \"descripcion\": \"Cafe americano\",\n      \"cantidad\": 2,\n      \"precio_unitario_centimos\": 650\n    },\n    {\n      \"codigo\": \"PAN-014\",\n      \"descripcion\": \"Sandwich de pollo\",\n      \"cantidad\": 1,\n      \"precio_unitario_centimos\": 1250\n    }\n  ],\n  \"total_centimos\": 2550\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas"
+          ]
+        },
+        "description": "Repite exactamente la misma solicitud con el mismo `Idempotency-Key`. Debe devolver `200 OK` con la misma serie y correlativo, sin emitir una segunda boleta."
+      },
+      "response": []
+    },
+    {
+      "name": "4. Consultar boleta existente (200 OK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 200 OK', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('Coincide op_id y total_centimos', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.op_id).to.eql(pm.collectionVariables.get('op_id'));",
+              "    pm.expect(json.total_centimos).to.eql(2550);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas/{{op_id}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas",
+            "{{op_id}}"
+          ]
+        },
+        "description": "Consulta el estado y datos persistidos de la boleta emitida para `{{op_id}}`."
+      },
+      "response": []
+    },
+    {
+      "name": "5. Conflicto de idempotencia - misma clave, distinto contenido (409 Conflict)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 409 Conflict', function () {",
+              "    pm.response.to.have.status(409);",
+              "});",
+              "pm.test('Codigo de error CLAVE_IDEMPOTENCIA_EN_CONFLICTO', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.error.codigo).to.eql('CLAVE_IDEMPOTENCIA_EN_CONFLICTO');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{op_id}}",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ruc_emisor\": \"20123456789\",\n  \"cliente_num_doc\": \"45879632\",\n  \"items\": [\n    {\n      \"codigo\": \"CAF-001\",\n      \"descripcion\": \"Cafe americano\",\n      \"cantidad\": 3,\n      \"precio_unitario_centimos\": 650\n    },\n    {\n      \"codigo\": \"PAN-014\",\n      \"descripcion\": \"Sandwich de pollo\",\n      \"cantidad\": 1,\n      \"precio_unitario_centimos\": 1250\n    }\n  ],\n  \"total_centimos\": 3200\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas"
+          ]
+        },
+        "description": "Reutiliza la clave `{{op_id}}` con un monto y cantidad distintos. Debe responder `409 Conflict`."
+      },
+      "response": []
+    },
+    {
+      "name": "6. Consultar boleta inexistente (404 Not Found)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 404 Not Found', function () {",
+              "    pm.response.to.have.status(404);",
+              "});",
+              "pm.test('Codigo de error BOLETA_NO_ENCONTRADA', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.error.codigo).to.eql('BOLETA_NO_ENCONTRADA');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas/POS-NO-EXISTE-999999",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas",
+            "POS-NO-EXISTE-999999"
+          ]
+        },
+        "description": "Consulta una clave que no existe en Facturacion. Debe responder `404 Not Found`."
+      },
+      "response": []
+    },
+    {
+      "name": "7. Error - falta cabecera Idempotency-Key (400 Bad Request)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 400 Bad Request', function () {",
+              "    pm.response.to.have.status(400);",
+              "});",
+              "pm.test('Codigo de error CLAVE_IDEMPOTENCIA_REQUERIDA', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.error.codigo).to.eql('CLAVE_IDEMPOTENCIA_REQUERIDA');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ruc_emisor\": \"20123456789\",\n  \"cliente_num_doc\": \"45879632\",\n  \"items\": [\n    {\n      \"codigo\": \"CAF-001\",\n      \"descripcion\": \"Cafe americano\",\n      \"cantidad\": 2,\n      \"precio_unitario_centimos\": 650\n    },\n    {\n      \"codigo\": \"PAN-014\",\n      \"descripcion\": \"Sandwich de pollo\",\n      \"cantidad\": 1,\n      \"precio_unitario_centimos\": 1250\n    }\n  ],\n  \"total_centimos\": 2550\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas"
+          ]
+        },
+        "description": "Envia una solicitud sin la cabecera obligatoria `Idempotency-Key`. Debe responder `400 Bad Request`."
+      },
+      "response": []
+    },
+    {
+      "name": "8. Error - total no coincide con items (422 Unprocessable Entity)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 422 Unprocessable Entity', function () {",
+              "    pm.response.to.have.status(422);",
+              "});",
+              "pm.test('Codigo DATOS_INVALIDOS en total_centimos', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.error.codigo).to.eql('DATOS_INVALIDOS');",
+              "    const campos = (json.error.detalles || []).map(d => d.campo);",
+              "    pm.expect(campos).to.include('total_centimos');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "POS-2026-ERR-TOTAL",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ruc_emisor\": \"20123456789\",\n  \"cliente_num_doc\": \"45879632\",\n  \"items\": [\n    {\n      \"codigo\": \"CAF-001\",\n      \"descripcion\": \"Cafe americano\",\n      \"cantidad\": 2,\n      \"precio_unitario_centimos\": 650\n    },\n    {\n      \"codigo\": \"PAN-014\",\n      \"descripcion\": \"Sandwich de pollo\",\n      \"cantidad\": 1,\n      \"precio_unitario_centimos\": 1250\n    }\n  ],\n  \"total_centimos\": 3000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas"
+          ]
+        },
+        "description": "Envia `total_centimos` (3000) distinto a la suma real de los items (2550). Debe responder `422 Unprocessable Entity`."
+      },
+      "response": []
+    },
+    {
+      "name": "9. Error - RUC emisor invalido (422 Unprocessable Entity)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Status 422 Unprocessable Entity', function () {",
+              "    pm.response.to.have.status(422);",
+              "});",
+              "pm.test('Codigo DATOS_INVALIDOS en ruc_emisor', function () {",
+              "    const json = pm.response.json();",
+              "    pm.expect(json.error.codigo).to.eql('DATOS_INVALIDOS');",
+              "    const campos = (json.error.detalles || []).map(d => d.campo);",
+              "    pm.expect(campos).to.include('ruc_emisor');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "POS-2026-ERR-RUC",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"ruc_emisor\": \"123\",\n  \"cliente_num_doc\": \"45879632\",\n  \"items\": [\n    {\n      \"codigo\": \"CAF-001\",\n      \"descripcion\": \"Cafe americano\",\n      \"cantidad\": 2,\n      \"precio_unitario_centimos\": 650\n    },\n    {\n      \"codigo\": \"PAN-014\",\n      \"descripcion\": \"Sandwich de pollo\",\n      \"cantidad\": 1,\n      \"precio_unitario_centimos\": 1250\n    }\n  ],\n  \"total_centimos\": 2550\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{base_url}}/api/v1/boletas",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "api",
+            "v1",
+            "boletas"
+          ]
+        },
+        "description": "Envia un `ruc_emisor` que no tiene 11 digitos. Debe responder `422 Unprocessable Entity`."
+      },
+      "response": []
+    }
+  ]
+}
