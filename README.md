@@ -10,6 +10,8 @@ a que ventas este terminado.
 
 | Servicio | Puerto local | Uso |
 |---|---:|---|
+| `odoo` | 8069 | Odoo 18 POS, cliente externo: http://localhost:8069 |
+| `db` | No publicado | PostgreSQL 16 de Odoo |
 | `pos_web` | 8080 | Interfaz web: http://localhost:8080 |
 | `ventas` | 8000 | API REST; verificacion: http://localhost:8000/health |
 | `ventas_stub` | 8001 | API de prueba para el POS; verificacion: http://localhost:8001/health |
@@ -67,7 +69,8 @@ docker compose down
 
 | Ruta | Responsable | Contenido |
 |---|---|---|
-| `pos_web/` | Integrante POS | Interfaz HTML y configuracion Nginx con proxy a ventas. |
+| `odoo/addons/pos_sunat_bridge/` | Favinovech | Modulo de Odoo 18 que envia las ventas del POS a ventas. Ver [GUIA_PARTE_5_FAVINOVECH.md](./GUIA_PARTE_5_FAVINOVECH.md). |
+| `pos_web/` | Favinovech | POS web: segundo cliente de la misma API REST. |
 | `ventas/` | Integrante Ventas | Esqueleto FastAPI; REST, idempotencia y cliente gRPC pendientes. |
 | `facturacion/` | Integrante Facturacion | Esqueleto de salud; gRPC, SQLite y cliente HTTP pendientes. |
 | `mock_sunat/` | Integrante Mock SUNAT | Esqueleto FastAPI; contrato y modos de falla pendientes. |

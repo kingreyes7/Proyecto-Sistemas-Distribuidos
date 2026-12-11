@@ -3,13 +3,399 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Punto de venta</title>
+  <title>POS web · Boletas</title>
+  <style>
+    :root {
+      --fondo: #f4f5f7; --panel: #ffffff; --borde: #dfe2e7; --texto: #1d2330; --suave: #687083;
+      --marca: #1f5eff; --marca-osc: #1747c2; --ok: #1d8a4e; --pend: #b26a00; --mal: #c62828; --gris: #6b7280;
+      --radio: 10px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto); background: var(--fondo); }
+    header { display: flex; align-items: baseline; gap: 12px; padding: 14px 24px; background: var(--panel); border-bottom: 1px solid var(--borde); }
+    header h1 { font-size: 18px; margin: 0; }
+    header span { color: var(--suave); font-size: 13px; }
+    main { display: grid; grid-template-columns: minmax(330px, 420px) 1fr; gap: 18px; padding: 18px 24px; max-width: 1400px; margin: 0 auto; }
+    section { background: var(--panel); border: 1px solid var(--borde); border-radius: var(--radio); padding: 16px; }
+    h2 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); margin: 0 0 12px; }
+    .catalogo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .producto { text-align: left; padding: 12px; border: 1px solid var(--borde); border-radius: 8px; background: #fafbfc; cursor: pointer; font: inherit; }
+    .producto:hover { border-color: var(--marca); background: #f3f6ff; }
+    .producto b { display: block; }
+    .producto small { color: var(--suave); }
+    .carrito { margin: 14px 0 0; padding: 0; list-style: none; min-height: 40px; }
+    .carrito li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--borde); }
+    .carrito li .nombre { flex: 1; }
+    .carrito .vacio { color: var(--suave); border: 0; }
+    .cant { display: inline-flex; align-items: center; gap: 6px; }
+    .cant button { width: 26px; height: 26px; border-radius: 6px; border: 1px solid var(--borde); background: #fff; cursor: pointer; }
+    .total { display: flex; justify-content: space-between; font-size: 20px; font-weight: 700; margin: 12px 0; }
+    label { display: block; font-size: 13px; color: var(--suave); margin: 10px 0 4px; }
+    input { width: 100%; padding: 9px 10px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; }
+    input.invalido { border-color: var(--mal); }
+    .ayuda { font-size: 12px; color: var(--suave); margin-top: 4px; }
+    .cobrar { width: 100%; margin-top: 14px; padding: 13px; font: 600 16px system-ui, sans-serif; color: #fff; background: var(--marca); border: 0; border-radius: 8px; cursor: pointer; }
+    .cobrar:hover { background: var(--marca-osc); }
+    .cobrar:disabled { background: #a9b4cc; cursor: not-allowed; }
+    details { margin-top: 14px; font-size: 13px; }
+    details summary { cursor: pointer; color: var(--suave); }
+    .derecha { display: grid; gap: 18px; align-content: start; }
+    .barra { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .barra h2 { margin: 0; }
+    .link { background: none; border: 0; color: var(--marca); cursor: pointer; font: inherit; font-size: 13px; }
+    .ops { display: grid; gap: 10px; }
+    .op { border: 1px solid var(--borde); border-left: 4px solid var(--gris); border-radius: 8px; padding: 10px 12px; }
+    .op.aceptada { border-left-color: var(--ok); } .op.pendiente, .op.enviando { border-left-color: var(--pend); }
+    .op.rechazada, .op.error { border-left-color: var(--mal); }
+    .op .fila { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .op code { font-size: 13px; }
+    .op .monto { margin-left: auto; font-weight: 700; }
+    .op .meta { color: var(--suave); font-size: 13px; margin-top: 2px; }
+    .op .msg { font-size: 13px; margin-top: 4px; }
+    .op .acciones { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .op .acciones button { font: inherit; font-size: 12px; padding: 5px 9px; border-radius: 6px; border: 1px solid var(--borde); background: #fff; cursor: pointer; }
+    .op .acciones button:hover { border-color: var(--marca); }
+    .badge { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: #fff; background: var(--gris); }
+    .badge.aceptada { background: var(--ok); } .badge.pendiente, .badge.enviando { background: var(--pend); }
+    .badge.rechazada, .badge.error { background: var(--mal); }
+    .serie { font-weight: 700; }
+    .log { margin: 0; padding: 10px; max-height: 260px; overflow: auto; background: #0f1420; color: #d7dbe6; border-radius: 8px; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+    .log .s2 { color: #6fdc8c; } .log .s4 { color: #f1c21b; } .log .s5, .log .s0 { color: #ff8389; }
+    .nada { color: var(--suave); font-size: 14px; }
+    @media (max-width: 880px) { main { grid-template-columns: 1fr; } }
+  </style>
 </head>
 <body>
+  <header>
+    <h1>Punto de venta web</h1>
+    <span>Segundo cliente de la misma API REST que usa Odoo · <code>/api/v1/boletas</code></span>
+  </header>
+
   <main>
-    <h1>Punto de venta</h1>
-    <p>Esqueleto de interfaz. El integrante POS implementara el flujo de venta.</p>
-    <p>API disponible en la ruta relativa <code>/api</code>.</p>
+    <section>
+      <h2>Caja</h2>
+      <div class="catalogo" id="catalogo"></div>
+      <ul class="carrito" id="carrito"></ul>
+      <div class="total"><span>Total</span><span id="total">S/ 0.00</span></div>
+      <label for="doc">DNI o RUC del cliente (opcional)</label>
+      <input id="doc" inputmode="numeric" maxlength="11" placeholder="00000000 = cliente varios">
+      <div class="ayuda" id="docAyuda">8 dígitos (DNI) u 11 (RUC). Vacío = cliente varios.</div>
+      <button class="cobrar" id="cobrar" disabled>Cobrar y emitir boleta</button>
+      <details>
+        <summary>Configuración</summary>
+        <label for="ruc">RUC emisor</label>
+        <input id="ruc" inputmode="numeric" maxlength="11">
+        <label for="timeout">Timeout del POST/GET (segundos)</label>
+        <input id="timeout" type="number" min="1" max="30" step="1">
+      </details>
+    </section>
+
+    <div class="derecha">
+      <section>
+        <div class="barra">
+          <h2>Operaciones</h2>
+          <button class="link" id="limpiar">Borrar historial</button>
+        </div>
+        <div class="ops" id="ops"></div>
+      </section>
+      <section>
+        <div class="barra">
+          <h2>Registro HTTP</h2>
+          <button class="link" id="limpiarLog">Limpiar</button>
+        </div>
+        <pre class="log" id="log"></pre>
+      </section>
+    </div>
   </main>
+
+  <script>
+    'use strict';
+
+    const API = '/api/v1/boletas';          // Nginx reenvia /api a ventas:8000
+    const PRODUCTOS = [                       // precios en centimos, IGV incluido
+      { codigo: 'CAF-001', nombre: 'Café americano', precio: 650 },
+      { codigo: 'PAN-014', nombre: 'Sándwich de pollo', precio: 1250 },
+      { codigo: 'JUG-003', nombre: 'Jugo de naranja', precio: 890 },
+      { codigo: 'GAL-010', nombre: 'Galleta de avena', precio: 333 },
+    ];
+    const ESPERAS_MS = [2000, 4000, 8000, 15000, 30000];   // reintentos automaticos con espera creciente
+    const GUARDADO = 'posweb.boletas.v1';
+
+    const $ = (id) => document.getElementById(id);
+    const soles = (c) => 'S/ ' + (c / 100).toFixed(2);
+    const esc = (t) => String(t ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    const temporizadores = new Map();
+    const carrito = new Map();               // codigo -> cantidad
+    let datos = cargar();
+
+    // ---------------------------------------------------------------- estado
+    function cargar() {
+      const base = { config: { ruc: '20123456789', timeoutS: 3 }, operaciones: [] };
+      try { return Object.assign(base, JSON.parse(localStorage.getItem(GUARDADO)) || {}); }
+      catch (e) { return base; }
+    }
+    function guardar() {
+      try { localStorage.setItem(GUARDADO, JSON.stringify(datos)); } catch (e) { /* modo privado: solo memoria */ }
+    }
+
+    // La clave se genera UNA vez por venta y se guarda ANTES de enviar: si la
+    // pagina se recarga en medio del envio, la venta se retoma con la misma clave.
+    function nuevaClave() {
+      const d = new Date(), p = (n) => String(n).padStart(2, '0');
+      const azar = (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + '00000000')
+        .replace(/-/g, '').slice(0, 8);
+      return `WEB-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${azar}`;
+    }
+
+    // ------------------------------------------------------------------ HTTP
+    async function http(metodo, ruta, { cuerpo, clave } = {}) {
+      const control = new AbortController();
+      const espera = setTimeout(() => control.abort(), datos.config.timeoutS * 1000);
+      const headers = {};
+      if (cuerpo) headers['Content-Type'] = 'application/json';
+      if (clave) headers['Idempotency-Key'] = clave;
+      const t0 = performance.now();
+      const r = { status: 0, json: {}, timeout: false, red: false };
+      try {
+        const resp = await fetch(ruta, { method: metodo, headers, signal: control.signal,
+                                         body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+        r.status = resp.status;
+        try { r.json = await resp.json(); } catch (e) { r.json = {}; }
+      } catch (e) {
+        if (e.name === 'AbortError') r.timeout = true; else r.red = true;
+      } finally {
+        clearTimeout(espera);
+      }
+      registrar(metodo, ruta, r, performance.now() - t0, clave);
+      return r;
+    }
+
+    function textoError(r) {
+      const e = r.json && r.json.error;
+      if (!e) return r.timeout ? 'sin respuesta (timeout)' : r.red ? 'sin conexión' : `HTTP ${r.status}`;
+      const det = (e.detalles || []).map((d) => `${d.campo}: ${d.mensaje}`).join('; ');
+      return `${e.codigo}: ${e.mensaje}${det ? ' (' + det + ')' : ''}`;
+    }
+
+    // ------------------------------------------------ flujo de una operacion
+    async function emitir(op) {
+      cancelar(op);
+      op.intentos += 1;
+      Object.assign(op, { estado: 'enviando', msg: 'Enviando…' });
+      pintar();
+      const r = await http('POST', API, { cuerpo: op.cuerpo, clave: op.clave });
+      op.http = r.status;
+      if (r.timeout) {
+        // NO sabemos si se registro: se CONSULTA, nunca se reenvia a ciegas
+        op.estado = 'pendiente';
+        op.msg = `POST sin respuesta en ${datos.config.timeoutS}s: resultado DESCONOCIDO. Se consultará con GET.`;
+        programar(op, consultar);
+      } else if (r.red) {
+        Object.assign(op, { estado: 'error', msg: 'Sin conexión con Ventas. Se reintentará con la MISMA clave.' });
+        programar(op, emitir);
+      } else if ([200, 201, 202].includes(r.status)) {
+        aplicar(op, r, 'POST');
+      } else if (r.status === 503) {
+        Object.assign(op, { estado: 'error', msg: `POST 503 · ${textoError(r)} · se reintentará con la MISMA clave.` });
+        programar(op, emitir);
+      } else {
+        // 400 / 422 datos invalidos, 409 misma clave con otro contenido: reintentar no lo arregla
+        Object.assign(op, { estado: 'rechazada', msg: `POST ${r.status} · ${textoError(r)}` });
+      }
+      guardar(); pintar();
+    }
+
+    async function consultar(op) {
+      cancelar(op);
+      const r = await http('GET', `${API}/${encodeURIComponent(op.clave)}`);
+      op.http = r.status;
+      if (r.status === 200) {
+        aplicar(op, r, 'GET');
+      } else if (r.status === 404) {
+        // el backend nunca la recibio: ahora SI es seguro reenviar (misma clave)
+        op.msg = 'GET 404 · nunca se registró: se reenvía con la misma clave.';
+        guardar(); pintar();
+        return emitir(op);
+      } else {
+        op.msg = `GET ${r.status || '—'} · ${textoError(r)} · se volverá a consultar.`;
+        programar(op, consultar);
+      }
+      guardar(); pintar();
+    }
+
+    function aplicar(op, r, origen) {
+      const d = r.json || {};
+      if (d.serie && d.correlativo) op.serieCorr = `${d.serie}-${d.correlativo}`;
+      const nota = r.status === 201 ? ' (boleta nueva)'
+        : r.status === 200 && origen === 'POST' ? ' (respuesta guardada: NO se emitió otra boleta)'
+        : r.status === 202 ? ' (aceptada para proceso)' : '';
+      op.msg = `${origen} ${r.status} · ${d.estado || '?'}${nota} · ${d.mensaje || ''}`;
+      if (d.estado === 'ACEPTADA') op.estado = 'aceptada';
+      else if (d.estado === 'RECHAZADA') op.estado = 'rechazada';
+      else { op.estado = 'pendiente'; programar(op, consultar); }
+    }
+
+    // Reintentos automaticos con espera creciente (2 s, 4 s, 8 s, 15 s, 30 s)
+    function programar(op, accion) {
+      cancelar(op);
+      if (op.auto >= ESPERAS_MS.length) {
+        op.msg += ' · Reintentos automáticos agotados: use los botones.';
+        return;
+      }
+      const ms = ESPERAS_MS[op.auto++];
+      op.msg += ` (próximo intento en ${ms / 1000} s)`;
+      temporizadores.set(op.clave, setTimeout(() => accion(op), ms));
+    }
+    function cancelar(op) {
+      clearTimeout(temporizadores.get(op.clave));
+      temporizadores.delete(op.clave);
+    }
+
+    // Demostraciones: no cambian el estado de la operacion
+    async function probarIdempotencia(op) {
+      const r = await http('POST', API, { cuerpo: op.cuerpo, clave: op.clave });
+      const d = r.json || {};
+      op.http = r.status;
+      op.msg = `Prueba idempotencia (misma clave, mismo cuerpo) → HTTP ${r.status || '—'} · ` +
+        (r.status === 200 ? `${d.serie}-${d.correlativo} · NO se emitió otra boleta` : textoError(r));
+      guardar(); pintar();
+    }
+    async function probarConflicto(op) {
+      const cuerpo = JSON.parse(JSON.stringify(op.cuerpo));
+      cuerpo.items[0].precio_unitario_centimos += 1;
+      cuerpo.total_centimos += cuerpo.items[0].cantidad;
+      const r = await http('POST', API, { cuerpo, clave: op.clave });
+      op.http = r.status;
+      op.msg = `Prueba conflicto (misma clave, otro monto) → HTTP ${r.status || '—'} · ${textoError(r)}`;
+      guardar(); pintar();
+    }
+
+    // ------------------------------------------------------------------ caja
+    function cobrar() {
+      const doc = $('doc').value.trim();
+      const cuerpo = {
+        ruc_emisor: datos.config.ruc,
+        cliente_num_doc: doc || '00000000',
+        items: [...carrito].map(([codigo, cantidad]) => {
+          const p = PRODUCTOS.find((x) => x.codigo === codigo);
+          return { codigo, descripcion: p.nombre, cantidad, precio_unitario_centimos: p.precio };
+        }),
+      };
+      cuerpo.total_centimos = cuerpo.items.reduce((s, i) => s + i.cantidad * i.precio_unitario_centimos, 0);
+      const op = { clave: nuevaClave(), cuerpo, estado: 'enviando', intentos: 0, auto: 0,
+                   http: null, serieCorr: null, msg: '', creada: Date.now() };
+      datos.operaciones.unshift(op);
+      guardar();                    // la clave queda guardada antes del primer envio
+      carrito.clear();
+      $('doc').value = '';
+      pintar();
+      emitir(op);
+    }
+
+    function docValido() {
+      const v = $('doc').value.trim();
+      return v === '' || /^(\d{8}|\d{11})$/.test(v);
+    }
+
+    // ----------------------------------------------------------------- vista
+    function pintar() {
+      let total = 0;
+      $('carrito').innerHTML = carrito.size ? '' : '<li class="vacio">Toque un producto para agregarlo.</li>';
+      for (const [codigo, cantidad] of carrito) {
+        const p = PRODUCTOS.find((x) => x.codigo === codigo);
+        total += cantidad * p.precio;
+        const li = document.createElement('li');
+        li.innerHTML = `<span class="nombre">${p.nombre}</span>
+          <span class="cant"><button data-menos="${codigo}" aria-label="Quitar uno">−</button>${cantidad}<button data-mas="${codigo}" aria-label="Agregar uno">+</button></span>
+          <span>${soles(cantidad * p.precio)}</span>`;
+        $('carrito').appendChild(li);
+      }
+      $('total').textContent = soles(total);
+      $('doc').classList.toggle('invalido', !docValido());
+      $('cobrar').disabled = !carrito.size || !docValido();
+
+      const ops = $('ops');
+      ops.innerHTML = datos.operaciones.length ? '' : '<p class="nada">Todavía no hay ventas.</p>';
+      for (const op of datos.operaciones) {
+        const div = document.createElement('div');
+        div.className = 'op ' + op.estado;
+        const enviada = op.intentos > 0;
+        div.innerHTML = `
+          <div class="fila">
+            <span class="badge ${op.estado}">${op.estado.toUpperCase()}</span>
+            <code>${esc(op.clave)}</code>
+            ${op.serieCorr ? `<span class="serie">${esc(op.serieCorr)}</span>` : ''}
+            <span class="monto">${soles(op.cuerpo.total_centimos)}</span>
+          </div>
+          <div class="meta">Cliente ${esc(op.cuerpo.cliente_num_doc)} · intentos ${op.intentos} · último HTTP ${op.http ?? '—'}</div>
+          <div class="msg"></div>
+          <div class="acciones">
+            ${enviada ? '<button data-accion="consultar">Consultar (GET)</button>' : ''}
+            ${['error', 'rechazada'].includes(op.estado) ? '<button data-accion="reintentar">Reintentar (misma clave)</button>' : ''}
+            ${enviada ? '<button data-accion="idem">Probar idempotencia</button><button data-accion="conflicto">Probar 409</button>' : ''}
+          </div>`;
+        div.querySelector('.msg').textContent = op.msg || '';
+        div.dataset.clave = op.clave;
+        ops.appendChild(div);
+      }
+    }
+
+    function registrar(metodo, ruta, r, ms, clave) {
+      const hora = new Date().toLocaleTimeString('es-PE', { hour12: false });
+      const st = r.timeout ? 'TIMEOUT' : r.red ? 'SIN RED' : r.status;
+      const clase = r.timeout || r.red ? 's0' : 's' + String(r.status)[0];
+      const linea = document.createElement('div');
+      linea.className = clase;
+      linea.textContent = `${hora}  ${metodo.padEnd(4)} ${ruta.replace(API, '/boletas')}  →  ${st}  ${Math.round(ms)} ms` +
+        (clave ? `   [Idempotency-Key: ${clave}]` : '');
+      $('log').prepend(linea);
+      while ($('log').childElementCount > 80) $('log').lastElementChild.remove();
+    }
+
+    // -------------------------------------------------------------- eventos
+    for (const p of PRODUCTOS) {
+      const b = document.createElement('button');
+      b.className = 'producto';
+      b.innerHTML = `<b>${p.nombre}</b><small>${p.codigo} · ${soles(p.precio)}</small>`;
+      b.onclick = () => { carrito.set(p.codigo, (carrito.get(p.codigo) || 0) + 1); pintar(); };
+      $('catalogo').appendChild(b);
+    }
+    $('carrito').onclick = (e) => {
+      const mas = e.target.dataset.mas, menos = e.target.dataset.menos;
+      if (mas) carrito.set(mas, carrito.get(mas) + 1);
+      if (menos) { const n = carrito.get(menos) - 1; n > 0 ? carrito.set(menos, n) : carrito.delete(menos); }
+      pintar();
+    };
+    $('ops').onclick = (e) => {
+      const accion = e.target.dataset.accion;
+      if (!accion) return;
+      const op = datos.operaciones.find((o) => o.clave === e.target.closest('.op').dataset.clave);
+      if (accion === 'consultar') { op.auto = 0; consultar(op); }
+      if (accion === 'reintentar') { op.auto = 0; emitir(op); }
+      if (accion === 'idem') probarIdempotencia(op);
+      if (accion === 'conflicto') probarConflicto(op);
+    };
+    $('doc').oninput = pintar;
+    $('cobrar').onclick = cobrar;
+    $('ruc').value = datos.config.ruc;
+    $('timeout').value = datos.config.timeoutS;
+    $('ruc').onchange = () => { datos.config.ruc = $('ruc').value.trim(); guardar(); };
+    $('timeout').onchange = () => { datos.config.timeoutS = Math.max(1, Number($('timeout').value) || 3); guardar(); };
+    $('limpiar').onclick = () => {
+      datos.operaciones.forEach(cancelar);
+      datos.operaciones = [];
+      guardar(); pintar();
+    };
+    $('limpiarLog').onclick = () => { $('log').innerHTML = ''; };
+
+    // Al recargar: lo que quedo a medias se retoma con la MISMA clave.
+    // Si estaba "enviando" no sabemos si llego: primero se consulta.
+    for (const op of datos.operaciones) {
+      op.auto = 0;
+      if (op.estado === 'enviando' || op.estado === 'pendiente') consultar(op);
+      else if (op.estado === 'error') emitir(op);
+    }
+    pintar();
+  </script>
 </body>
 </html>

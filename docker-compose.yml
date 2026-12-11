@@ -37,6 +37,10 @@ services:
     build: ./mock_sunat
     ports:
       - "9000:9000"
+    environment:
+      # Modo para la demo de fallos: normal | timeout | error_503 | pendiente | rechazo
+      # PowerShell:  $env:MOCK_MODO="timeout"; docker compose up -d mock_sunat
+      MOCK_SIMULACION_DEFAULT: ${MOCK_MODO:-normal}
     networks:
       - sistema
     healthcheck:
@@ -75,9 +79,48 @@ services:
       retries: 5
       start_period: 5s
 
+  # ---- Cliente externo: Odoo 18 POS (modulo odoo/addons/pos_sunat_bridge) ----
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+      POSTGRES_DB: postgres
+    volumes:
+      - odoo_db:/var/lib/postgresql/data
+    networks:
+      - sistema
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d postgres"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+
+  odoo:
+    image: odoo:18
+    # No depende de ventas a proposito: si el backend esta caido, Odoo vende
+    # igual y el cron envia las boletas cuando vuelve (consistencia eventual).
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8069:8069"
+    environment:
+      HOST: db
+      USER: odoo
+      PASSWORD: odoo
+    volumes:
+      - ./odoo/addons:/mnt/extra-addons
+      - odoo_data:/var/lib/odoo
+    networks:
+      - sistema
+
 networks:
   sistema:
     driver: bridge
 
 volumes:
   facturacion_datos:
+  odoo_db:
+  odoo_data:

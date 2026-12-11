@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Formulario de la orden: botones, estado a la vista y pestana "Boleta SUNAT" -->
+    <record id="view_pos_order_form_sd" model="ir.ui.view">
+        <field name="name">pos.order.form.sd</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_pos_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="sd_enviar" type="object" string="Enviar a SUNAT" class="oe_highlight"
+                        invisible="sd_estado in ('aceptada', 'pendiente') or state in ('draft', 'cancel')"/>
+                <button name="sd_consultar" type="object" string="Consultar estado"
+                        invisible="not sd_op_id"/>
+            </xpath>
+            <xpath expr="//group[@name='order_fields']" position="inside">
+                <field name="sd_estado" widget="badge"
+                       decoration-success="sd_estado == 'aceptada'"
+                       decoration-warning="sd_estado == 'pendiente'"
+                       decoration-danger="sd_estado in ('error', 'rechazada')"
+                       decoration-info="sd_estado == 'nuevo'"/>
+                <field name="sd_serie_corr" invisible="not sd_serie_corr"/>
+            </xpath>
+            <xpath expr="//notebook" position="inside">
+                <page string="Boleta SUNAT" name="sd_boleta">
+                    <group>
+                        <group string="Operación">
+                            <field name="sd_op_id"/>
+                            <field name="sd_cdr"/>
+                        </group>
+                        <group string="Última comunicación">
+                            <field name="sd_intentos"/>
+                            <field name="sd_http_status"/>
+                            <field name="sd_ultimo_intento"/>
+                        </group>
+                    </group>
+                    <field name="sd_mensaje" nolabel="1" placeholder="Sin mensajes todavía"/>
+                    <div class="mt-3" invisible="not sd_payload">
+                        <button name="sd_probar_idempotencia" type="object" icon="fa-repeat"
+                                class="btn-secondary me-2" string="Probar idempotencia (misma clave)"/>
+                        <button name="sd_probar_conflicto" type="object" icon="fa-exclamation-triangle"
+                                class="btn-secondary" string="Probar conflicto 409 (otro monto)"/>
+                    </div>
+                    <group string="Cuerpo congelado (JSON que se reenvía con la misma clave)"
+                           invisible="not sd_payload">
+                        <field name="sd_payload" nolabel="1" colspan="2"/>
+                    </group>
+                </page>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Lista de pedidos: estado SUNAT y serie-correlativo -->
+    <record id="view_pos_order_tree_sd" model="ir.ui.view">
+        <field name="name">pos.order.list.sd</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='state']" position="after">
+                <field name="sd_estado" widget="badge" optional="show"
+                       decoration-success="sd_estado == 'aceptada'"
+                       decoration-warning="sd_estado == 'pendiente'"
+                       decoration-danger="sd_estado in ('error', 'rechazada')"
+                       decoration-info="sd_estado == 'nuevo'"/>
+                <field name="sd_serie_corr" optional="show"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- Busqueda: filtros y agrupacion por estado SUNAT -->
+    <record id="view_pos_order_search_sd" model="ir.ui.view">
+        <field name="name">pos.order.search.sd</field>
+        <field name="model">pos.order</field>
+        <field name="inherit_id" ref="point_of_sale.view_pos_order_filter"/>
+        <field name="arch" type="xml">
+            <xpath expr="//filter[@name='cancelled']" position="after">
+                <separator/>
+                <filter string="SUNAT: aceptadas" name="sd_aceptadas"
+                        domain="[('sd_estado', '=', 'aceptada')]"/>
+                <filter string="SUNAT: pendientes" name="sd_pendientes"
+                        domain="[('sd_estado', '=', 'pendiente')]"/>
+                <filter string="SUNAT: error o rechazo" name="sd_problemas"
+                        domain="[('sd_estado', 'in', ('error', 'rechazada'))]"/>
+            </xpath>
+            <xpath expr="//filter[@name='status']" position="after">
+                <filter string="Estado SUNAT" name="group_sd_estado"
+                        context="{'group_by': 'sd_estado'}"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
